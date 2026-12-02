@@ -23,7 +23,7 @@ function run(args, extra = {}) {
 
 try {
   const tests = fs.readdirSync(path.join(tool, 'tests'))
-    .filter(name => name.endsWith('.test.mjs')).sort()
+    .filter(name => name.endsWith('.case.mjs')).sort()
     .map(name => path.join(tool, 'tests', name));
   run(['--import',path.join(tool, 'loader.mjs'),'--import',path.join(tool,'tests/core-loader.mjs'),'--test',...['gateway','campaign','simulation'].map(n=>path.join(cwd,'src',n+'.test.ts')),...tests],
     {KATA_COVERAGE_RUN:raw});
