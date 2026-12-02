@@ -13,3 +13,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm audit --audit-level=high
+      - name: Install coverage tooling
+        run: npm --prefix tools/coverage ci --ignore-scripts --no-audit --no-fund
+      - name: Report authored coverage
+        run: npm --prefix tools/coverage run coverage
