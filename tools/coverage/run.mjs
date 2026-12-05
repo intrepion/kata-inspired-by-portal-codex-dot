@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 
 const tool = path.dirname(fileURLToPath(import.meta.url));
@@ -25,7 +25,7 @@ try {
   const tests = fs.readdirSync(path.join(tool, 'tests'))
     .filter(name => name.endsWith('.case.mjs')).sort()
     .map(name => path.join(tool, 'tests', name));
-  run(['--import',path.join(tool, 'loader.mjs'),'--import',path.join(tool,'tests/core-loader.mjs'),'--test',...['gateway','campaign','simulation'].map(n=>path.join(cwd,'src',n+'.test.ts')),...tests],
+  run(['--import',pathToFileURL(path.join(tool, 'loader.mjs')).href,'--import',pathToFileURL(path.join(tool,'tests/core-loader.mjs')).href,'--test',...['gateway','campaign','simulation'].map(n=>path.join(cwd,'src',n+'.test.ts')),...tests],
     {KATA_COVERAGE_RUN:raw});
   run([path.join(tool,'report.mjs'),raw,report]);
   console.log('Coverage data:', report);

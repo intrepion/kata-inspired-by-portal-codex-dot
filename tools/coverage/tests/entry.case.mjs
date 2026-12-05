@@ -78,3 +78,56 @@ test('pointer look distinguishes clicks from drags, links both destinations, and
  assert.equal(el('chambers').children[1].disabled,false);
  click('begin');assert.equal(trace.sim.level,chambers[1]);assert.ok(el('overlay').classList.contains('hidden'));
 });
+
+test('paused input is ignored; alternative controls and the final chamber recover from storage failure',()=>{
+ click('fresh');click('pause');
+ const start=trace.sim;
+ key('Escape');key('KeyR');scene.fire('pointerdown',{pointerId:10});scene.fire('pointerup',{button:0});
+ win.fire('pointermove',{movementX:100});win.fire('blur');doc.hidden=false;doc.fire('visibilitychange');
+ assert.equal(trace.sim,start);assert.notEqual(scene.captured,10);
+
+ const tones=[];
+ globalThis.AudioContext=class {
+  currentTime=0;destination={};resume(){return Promise.resolve()}
+  createOscillator(){return {frequency:{setValueAtTime:f=>tones.push(f),exponentialRampToValueAtTime(){}},connect(node){return node},start(){},stop(){}}}
+  createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}
+ };
+ el('mute').checked=false;el('mute').fire('change');
+ click('begin');assert.equal(tones[0],500);
+ scene.requestPointerLock=()=>{throw Error('pointer lock unavailable')};
+ scene.fire('dblclick');assert.equal(el('toast').textContent,'Drag or arrow keys to look');
+ delete scene.requestPointerLock;scene.fire('dblclick');
+ key('KeyH');assert.equal(el('toast').textContent,chambers[0].hint);up('KeyH');
+ key('KeyQ');up('KeyQ');const cyan=trace.sim.portals[0];
+ key('Digit1',{repeat:true});up('Digit1');assert.equal(trace.sim.portals[0],cyan);
+ key('KeyF');up('KeyF');
+ for(const code of ['ShiftRight','ArrowLeft','ArrowDown','KeyS','KeyA'])key(code);
+ const before=trace.sim.player.position.clone();draw();
+ for(const code of ['ShiftRight','ArrowLeft','ArrowDown','KeyS','KeyA'])up(code);
+ assert.ok(trace.yaw>0&&trace.pitch<0);
+ assert.ok(trace.sim.player.position.x<before.x&&trace.sim.player.position.z>before.z);
+
+ const write=localStorage.setItem,remove=localStorage.removeItem;
+ localStorage.setItem=()=>{throw Error('storage denied')};
+ localStorage.removeItem=()=>{throw Error('storage denied')};
+ try{
+  const saved=storage.get('parallax-progress');
+  click('fresh');click('begin');assert.equal(storage.get('parallax-progress'),saved);
+  for(let i=0;i<chambers.length;i++){
+   const sim=trace.sim;assert.equal(sim.level,chambers[i]);
+   if(sim.level.switch){
+    sim.cube.position.copy(sim.level.switch).add(new sim.cube.position.constructor(0,.32,0));
+    sim.cube.velocity.set(0,0,0);
+   }
+   Object.assign(sim.player.position,sim.level.exit,{y:sim.level.exit.y-.049});
+   sim.player.velocity.set(0,0,0);sim.player.grounded=true;draw();
+   assert.ok(sim.complete,'chamber '+(i+1)+' completed');
+   assert.match(el('toast').textContent,/Storage unavailable/);
+   if(i<4)click('begin');
+  }
+  assert.match(el('menu-message').textContent,/RELAY RESTORED/);
+  assert.match(el('begin').textContent,/Replay chamber/);
+  assert.equal(el('chambers').children[4].disabled,false);
+  const last=trace.sim;click('begin');assert.notEqual(trace.sim,last);assert.equal(trace.sim.level,chambers[4]);
+ }finally{localStorage.setItem=write;localStorage.removeItem=remove}
+});
