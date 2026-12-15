@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {Vector3} from 'three';
-import {frame,transformVector,transformPoint,crossing} from './gateway';
+import {frame,transformVector,transformPoint,crossing,fits} from './gateway';
 describe('linked gateway geometry',()=>{
  it('rotates falling velocity into horizontal launch with unchanged speed',()=>{
   const floor=frame('floor',[0,0,0],[0,1,0]); const wall=frame('wall',[-8,4,0],[1,0,0]);
@@ -24,4 +24,13 @@ it('sweeps a high speed crossing and rejects reverse/backface and aperture edges
  expect(crossing(new Vector3(0,.9,2),new Vector3(0,.9,-3),p)?.toArray()).toEqual([0,.9,0]);
  expect(crossing(new Vector3(1,.9,2),new Vector3(1,.9,-3),p)).toBeNull();
  expect(crossing(new Vector3(0,.9,-2),new Vector3(0,.9,3),p)).toBeNull();
+});
+
+it('default player bounds fit the center but not the rim for upright and floor panels',()=>{
+ const wall=frame('wall',[0,1.2,0],[0,0,1]);
+ const floor=frame('floor',[0,0,0],[0,1,0]);
+ expect(fits(wall.center,wall)).toBe(true);
+ expect(fits(wall.center.clone().addScaledVector(wall.up,1.2),wall)).toBe(false);
+ expect(fits(floor.center,floor)).toBe(true);
+ expect(fits(floor.center.clone().addScaledVector(floor.right,1.1),floor)).toBe(false);
 });
