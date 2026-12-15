@@ -131,3 +131,48 @@ test('paused input is ignored; alternative controls and the final chamber recove
   const last=trace.sim;click('begin');assert.notEqual(trace.sim,last);assert.equal(trace.sim.level,chambers[4]);
  }finally{localStorage.setItem=write;localStorage.removeItem=remove}
 });
+
+test('uncaptured clicks and traversals update the portal HUD, with motion reduction respected',()=>{
+ click('fresh');click('begin');key('KeyR');
+ const ordinaryYaw=trace.yaw;
+ win.fire('pointermove',{clientX:120,clientY:45});draw();assert.equal(trace.yaw,ordinaryYaw);
+ key('ArrowRight');key('KeyD');draw();up('ArrowRight');up('KeyD');
+ assert.ok(trace.yaw<ordinaryYaw);
+ // Click without pointer lock: only pointer-up places the selected color.
+ key('KeyR');
+ const sim=trace.sim, [near,far]=sim.level.panels;
+ const aimAt=(panel,last)=>{const d=panel.center.clone().sub(sim.player.position);d.y-=.55;const yaw=Math.atan2(-d.x,-d.z),pitch=Math.atan2(d.y,Math.hypot(d.x,d.z));scene.fire('pointerdown',{clientX:0,clientY:0,pointerId:17});win.fire('pointermove',{clientX:(last.yaw-yaw)/.004,clientY:(last.pitch-pitch)/.004});scene.fire('pointerup',{button:0});return {yaw,pitch}};
+ const prior=aimAt(near,{yaw:0,pitch:0});
+ scene.fire('pointerdown',{clientX:0,clientY:0,pointerId:18});
+ assert.equal(sim.portals[0],null);
+ scene.fire('pointerup',{button:0});assert.equal(sim.portals[0],near);
+ aimAt(far,prior);
+ scene.fire('pointerdown',{clientX:0,clientY:0,pointerId:19});scene.fire('pointerup',{button:2});
+ assert.equal(sim.portals[1],far);
+ el('motion').checked=false;el('motion').fire('change');
+ sim.player.position.copy(near.center).addScaledVector(near.normal,.14);sim.player.position.y=.851;
+ sim.player.velocity.copy(near.normal).multiplyScalar(-12);sim.player.grounded=false;draw();
+ assert.equal(sim.crossings,1);assert.equal(el('reticle').animated,true);
+ assert.equal(el('toast').textContent,'Crossing complete');
+ el('motion').checked=true;el('motion').fire('change');el('reticle').animated=false;
+ sim.player.position.copy(far.center).addScaledVector(far.normal,.14);sim.player.position.y=.851;sim.player.guard=null;
+ sim.player.velocity.copy(far.normal).multiplyScalar(-12);sim.player.grounded=false;draw();
+ assert.equal(sim.crossings,2);assert.equal(el('reticle').animated,false);
+});
+
+test('receiver guidance follows the actual held and released cube',()=>{
+ for(let index=0;index<2;index++){
+  const chamber=trace.sim;
+  chamber.player.position.copy(chamber.level.exit);chamber.player.position.y-=.049;
+  chamber.player.velocity.set(0,0,0);chamber.player.grounded=true;draw();
+  assert.equal(chamber.complete,true);
+  click('begin');
+ }
+ const sim=trace.sim;assert.equal(sim.level,chambers[2]);
+ draw();assert.equal(el('power').textContent,'○ RECEIVER NEEDS A CUBE');
+ sim.player.position.copy(sim.cube.position).add(new sim.player.position.constructor(.4,.5,0));
+ key('KeyE');up('KeyE');draw();
+ assert.equal(sim.held,true);
+ assert.match(el('target').textContent,/CUBE SECURED/);
+ assert.equal(el('power').textContent,'◈ RELAY CUBE SECURED');
+});

@@ -35,3 +35,26 @@ test('exit follows receiver, resize updates targets, and linked gateways render 
  const oldTargets=[...view.targets]; const oldTexture=view.world.children.find(o=>o.material?.map).material.map;
  view.build(new Simulation(0));assert.ok(oldTexture.disposed);assert.ok(oldTargets.every(t=>t.disposed));assert.equal(view.cube,null);assert.equal(view.switchMesh,null);assert.equal(view.portalMeshes.length,0);
 });
+
+test('one amber gateway survives resize; rebuilding disposes shared geometry and removed textures',()=>{
+ const view=new View({}), base=new Simulation(1);
+ view.render(base,0,0);assert.equal(view.renderer.calls.length,1);
+ view.build(base);
+ assert.ok(view.world.children.some(mesh=>mesh.material?.color===0x344a53),'raised gallery has its platform material');
+ view.render(base,0,0);assert.equal(view.door.visible,true);
+ base.portals[1]=base.level.panels[1];view.refreshPortals(base);
+ const amber=view.targets[1];
+ Object.assign(globalThis,{innerWidth:800,innerHeight:600});view.resize();
+ assert.deepEqual([amber.width,amber.height],[520,390]);
+ const mesh=view.world.children.find(o=>o.material?.map);
+ const texture=mesh.material.map;
+ const another=new mesh.material.constructor({map:new texture.constructor()});
+ mesh.material=[mesh.material,another];
+ const materials=mesh.material;
+ view.build(new Simulation(0));
+ assert.ok(texture.disposed);
+ assert.ok(amber.disposed);
+ assert.ok(materials.every(x=>x.disposed&&x.map.disposed));
+ assert.equal(view.cube,null);
+ assert.equal(view.switchMesh,null);
+});
